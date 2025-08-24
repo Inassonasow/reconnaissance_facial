@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+
+{% block title %}Ajouter une Personne{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">
+                    <i class="fas fa-user-plus"></i>
+                    Ajouter une Nouvelle Personne
+                </h3>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.prenom.id_for_label }}" class="form-label">
+                                    <i class="fas fa-user"></i>
+                                    Prénom
+                                </label>
+                                {{ form.prenom }}
+                                {% if form.prenom.errors %}
+                                    <div class="text-danger mt-1">
+                                        {% for error in form.prenom.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="{{ form.nom.id_for_label }}" class="form-label">
+                                    <i class="fas fa-user"></i>
+                                    Nom
+                                </label>
+                                {{ form.nom }}
+                                {% if form.nom.errors %}
+                                    <div class="text-danger mt-1">
+                                        {% for error in form.nom.errors %}
+                                            <small>{{ error }}</small>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="{{ form.photo.id_for_label }}" class="form-label">
+                            <i class="fas fa-camera"></i>
+                            Photo (optionnel)
+                        </label>
+                        {{ form.photo }}
+                        {% if form.photo.errors %}
+                            <div class="text-danger mt-1">
+                                {% for error in form.photo.errors %}
+                                    <small>{{ error }}</small>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-text">
+                            <i class="fas fa-info-circle"></i>
+                            Ajoutez une photo claire du visage pour améliorer la reconnaissance.
+                        </div>
+                    </div>
+                    
+                    <!-- Aperçu de la photo -->
+                    <div id="photo-preview" class="mb-3" style="display: none;">
+                        <label class="form-label">Aperçu de la photo :</label>
+                        <div class="text-center">
+                            <img id="preview-image" src="" alt="Aperçu" class="img-thumbnail" style="max-width: 200px;">
+                        </div>
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'face_recognition_app:dashboard' %}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left"></i>
+                            Retour au tableau de bord
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i>
+                            Enregistrer la personne
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Instructions -->
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-lightbulb"></i>
+                    Conseils pour une meilleure reconnaissance
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-check text-success"></i> À faire :</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-arrow-right text-primary"></i> Photo claire et bien éclairée</li>
+                            <li><i class="fas fa-arrow-right text-primary"></i> Visage de face, centré</li>
+                            <li><i class="fas fa-arrow-right text-primary"></i> Expression neutre</li>
+                            <li><i class="fas fa-arrow-right text-primary"></i> Pas d'accessoires (lunettes, chapeau)</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-times text-danger"></i> À éviter :</h6>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-arrow-right text-warning"></i> Photos floues ou sombres</li>
+                            <li><i class="fas fa-arrow-right text-warning"></i> Visage de profil</li>
+                            <li><i class="fas fa-arrow-right text-warning"></i> Expressions exagérées</li>
+                            <li><i class="fas fa-arrow-right text-warning"></i> Photos de groupe</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Aperçu de la photo
+document.getElementById('{{ form.photo.id_for_label }}').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    const preview = document.getElementById('photo-preview');
+    const previewImage = document.getElementById('preview-image');
+    
+    if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            previewImage.src = e.target.result;
+            preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+    } else {
+        preview.style.display = 'none';
+    }
+});
+
+// Validation en temps réel
+document.querySelector('form').addEventListener('submit', function(e) {
+    const prenom = document.getElementById('{{ form.prenom.id_for_label }}').value.trim();
+    const nom = document.getElementById('{{ form.nom.id_for_label }}').value.trim();
+    
+    if (!prenom || !nom) {
+        e.preventDefault();
+        alert('Veuillez remplir tous les champs obligatoires.');
+        return false;
+    }
+    
+    // Validation des caractères spéciaux
+    const nameRegex = /^[a-zA-ZÀ-ÿ\s'-]+$/;
+    if (!nameRegex.test(prenom) || !nameRegex.test(nom)) {
+        e.preventDefault();
+        alert('Les noms ne doivent contenir que des lettres, espaces, tirets et apostrophes.');
+        return false;
+    }
+});
+</script>
+{% endblock %} 

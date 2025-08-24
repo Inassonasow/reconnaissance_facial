@@ -1,0 +1,278 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ personne.prenom }} {{ personne.nom }} - Détails{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Informations de la personne -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-user"></i>
+                    Informations
+                </h4>
+            </div>
+            <div class="card-body text-center">
+                {% if personne.photo %}
+                    <img src="{{ personne.photo.url }}" alt="{{ personne.prenom }} {{ personne.nom }}" 
+                         class="rounded-circle mb-3" width="150" height="150" style="object-fit: cover;">
+                {% else %}
+                    <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center mx-auto mb-3" 
+                         style="width: 150px; height: 150px;">
+                        <i class="fas fa-user fa-4x text-white"></i>
+                    </div>
+                {% endif %}
+                
+                <h3>{{ personne.prenom }} {{ personne.nom }}</h3>
+                <p class="text-muted">Enregistré le {{ personne.date_creation|date:"d/m/Y" }}</p>
+                
+                <div class="row mt-3">
+                    <div class="col-6">
+                        <div class="stats-card success">
+                            <h4 class="mb-0">{{ personne.get_nombre_presences }}</h4>
+                            <small>Présences totales</small>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div class="stats-card info">
+                            <h4 class="mb-0">
+                                {% if personne.get_derniere_presence %}
+                                    {{ personne.get_derniere_presence.date_presence|date:"d/m" }}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </h4>
+                            <small>Dernière présence</small>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-3">
+                    <a href="{% url 'face_recognition_app:dashboard' %}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i>
+                        Retour
+                    </a>
+                    <button class="btn btn-primary" onclick="simulerPresence({{ personne.id }})">
+                        <i class="fas fa-check"></i>
+                        Simuler présence
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Historique des présences -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">
+                    <i class="fas fa-calendar-alt"></i>
+                    Historique des Présences
+                </h4>
+                <div>
+                    <button class="btn btn-outline-primary btn-sm" onclick="exporterPresences()">
+                        <i class="fas fa-download"></i>
+                        Exporter
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                {% if presences %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Heure</th>
+                                    <th>Confiance</th>
+                                    <th>Statut</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for presence in presences %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ presence.date_presence|date:"d/m/Y" }}</strong>
+                                        <br>
+                                        <small class="text-muted">{{ presence.date_presence|date:"l" }}</small>
+                                    </td>
+                                    <td>
+                                        <i class="fas fa-clock text-primary"></i>
+                                        {{ presence.heure_presence|time:"H:i" }}
+                                    </td>
+                                    <td>
+                                        <div class="progress" style="height: 20px;">
+                                            <div class="progress-bar {% if presence.confiance > 0.8 %}bg-success{% elif presence.confiance > 0.6 %}bg-warning{% else %}bg-danger{% endif %}" 
+                                                 role="progressbar" 
+                                                 style="width: {{ presence.confiance|floatformat:0 }}%">
+                                                {{ presence.confiance|floatformat:0 }}%
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        {% if presence.confiance > 0.8 %}
+                                            <span class="badge bg-success">
+                                                <i class="fas fa-check"></i>
+                                                Excellente
+                                            </span>
+                                        {% elif presence.confiance > 0.6 %}
+                                            <span class="badge bg-warning">
+                                                <i class="fas fa-exclamation-triangle"></i>
+                                                Bonne
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-danger">
+                                                <i class="fas fa-times"></i>
+                                                Faible
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Statistiques des présences -->
+                    <div class="row mt-4">
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h5 class="text-primary">{{ presences.count }}</h5>
+                                    <small>Total des présences</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h5 class="text-success">
+                                        {% if presences %}
+                                            {{ presences|length|floatformat:0 }}
+                                        {% else %}
+                                            0
+                                        {% endif %}
+                                    </h5>
+                                    <small>Présences ce mois</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card bg-light">
+                                <div class="card-body text-center">
+                                    <h5 class="text-info">
+                                        {% if presences %}
+                                            {% widthratio presences.count 30 1 %}
+                                        {% else %}
+                                            0
+                                        {% endif %}%
+                                    </h5>
+                                    <small>Taux de présence</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-calendar-times fa-3x text-muted mb-3"></i>
+                        <h4 class="text-muted">Aucune présence enregistrée</h4>
+                        <p class="text-muted">{{ personne.prenom }} n'a pas encore de présence enregistrée.</p>
+                        <button class="btn btn-primary" onclick="simulerPresence({{ personne.id }})">
+                            <i class="fas fa-plus"></i>
+                            Ajouter une présence
+                        </button>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Graphique des présences (optionnel) -->
+{% if presences %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-line"></i>
+                    Évolution des Présences
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="presenceChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Simuler une présence
+function simulerPresence(personneId) {
+    // Ici vous pourriez implémenter une API pour simuler une présence
+    alert('Fonctionnalité de simulation de présence à implémenter');
+}
+
+// Exporter les présences
+function exporterPresences() {
+    // Ici vous pourriez implémenter l'export des données
+    alert('Fonctionnalité d\'export à implémenter');
+}
+
+// Graphique des présences
+{% if presences %}
+document.addEventListener('DOMContentLoaded', function() {
+    const ctx = document.getElementById('presenceChart').getContext('2d');
+    
+    // Préparer les données pour le graphique
+    const dates = [];
+    const confidences = [];
+    
+    {% for presence in presences|slice:":10" %}
+        dates.push('{{ presence.date_presence|date:"d/m" }}');
+        confidences.push({{ presence.confiance|floatformat:2 }});
+    {% endfor %}
+    
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: dates.reverse(),
+            datasets: [{
+                label: 'Niveau de confiance',
+                data: confidences.reverse(),
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                tension: 0.4,
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    max: 1,
+                    ticks: {
+                        callback: function(value) {
+                            return (value * 100).toFixed(0) + '%';
+                        }
+                    }
+                }
+            },
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+});
+{% endif %}
+</script>
+{% endblock %} 

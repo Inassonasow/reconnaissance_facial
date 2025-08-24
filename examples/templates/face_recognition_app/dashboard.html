@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+
+{% block title %}Tableau de Bord - Gestion des Présences{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Statistiques générales -->
+    <div class="col-md-3">
+        <div class="stats-card info">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0">{{ total_personnes }}</h3>
+                    <p class="mb-0">Personnes enregistrées</p>
+                </div>
+                <i class="fas fa-users fa-2x"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card success">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0" id="total-presences-aujourd-hui">{{ total_presences_aujourd_hui }}</h3>
+                    <p class="mb-0">Présences aujourd'hui</p>
+                </div>
+                <i class="fas fa-calendar-check fa-2x"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card warning">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0">{{ personnes.count }}</h3>
+                    <p class="mb-0">Personnes actives</p>
+                </div>
+                <i class="fas fa-user-check fa-2x"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0">{{ personnes.count|add:"-1" }}</h3>
+                    <p class="mb-0">Nouvelles cette semaine</p>
+                </div>
+                <i class="fas fa-user-plus fa-2x"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h3 class="mb-0">
+                    <i class="fas fa-list"></i>
+                    Liste des Personnes
+                </h3>
+                <a href="{% url 'face_recognition_app:ajouter_personne' %}" class="btn btn-primary">
+                    <i class="fas fa-plus"></i>
+                    Ajouter une personne
+                </a>
+            </div>
+            <div class="card-body">
+                {% if personnes %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Photo</th>
+                                    <th>Nom</th>
+                                    <th>Prénom</th>
+                                    <th>Date d'enregistrement</th>
+                                    <th>Dernière présence</th>
+                                    <th>Nombre de présences</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for personne in personnes %}
+                                <tr>
+                                    <td>
+                                        {% if personne.photo %}
+                                            <img src="{{ personne.photo.url }}" alt="{{ personne.prenom }} {{ personne.nom }}" 
+                                                 class="rounded-circle" width="40" height="40">
+                                        {% else %}
+                                            <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center" 
+                                                 style="width: 40px; height: 40px;">
+                                                <i class="fas fa-user text-white"></i>
+                                            </div>
+                                        {% endif %}
+                                    </td>
+                                    <td><strong>{{ personne.nom }}</strong></td>
+                                    <td>{{ personne.prenom }}</td>
+                                    <td>{{ personne.date_creation|date:"d/m/Y" }}</td>
+                                    <td>
+                                        {% if personne.derniere_presence %}
+                                            <span class="badge bg-success">{{ personne.derniere_presence|date:"d/m/Y" }}</span>
+                                        {% else %}
+                                            <span class="badge bg-warning">Jamais</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-info">{{ personne.nombre_presences }}</span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <a href="{% url 'face_recognition_app:detail_personne' personne.id %}" 
+                                               class="btn btn-sm btn-outline-primary" title="Voir détails">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                            <button type="button" class="btn btn-sm btn-outline-success" 
+                                                    onclick="simulerPresence({{ personne.id }})" title="Simuler présence">
+                                                <i class="fas fa-check"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger" 
+                                                    onclick="supprimerPersonne({{ personne.id }})" title="Supprimer">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+                        <h4 class="text-muted">Aucune personne enregistrée</h4>
+                        <p class="text-muted">Commencez par ajouter des personnes au système.</p>
+                        <a href="{% url 'face_recognition_app:ajouter_personne' %}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i>
+                            Ajouter la première personne
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de confirmation pour suppression -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Confirmer la suppression</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Êtes-vous sûr de vouloir supprimer cette personne ?</p>
+                <p class="text-danger"><small>Cette action est irréversible.</small></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                <button type="button" class="btn btn-danger" id="confirmDelete">Supprimer</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let personneToDelete = null;
+
+// Simuler une présence
+function simulerPresence(personneId) {
+    // Ici vous pourriez implémenter une API pour simuler une présence
+    alert('Fonctionnalité de simulation de présence à implémenter');
+}
+
+// Supprimer une personne
+function supprimerPersonne(personneId) {
+    personneToDelete = personneId;
+    const deleteModal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    deleteModal.show();
+}
+
+// Confirmer la suppression
+document.getElementById('confirmDelete').addEventListener('click', function() {
+    if (personneToDelete) {
+        // Ici vous pourriez implémenter une API pour supprimer la personne
+        alert('Fonctionnalité de suppression à implémenter');
+        const deleteModal = bootstrap.Modal.getInstance(document.getElementById('deleteModal'));
+        deleteModal.hide();
+    }
+});
+
+// Actualiser automatiquement les statistiques
+function actualiserStatistiques() {
+    fetch(window.location.href)
+        .then(response => response.text())
+        .then(html => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            
+            // Mettre à jour le compteur de présences d'aujourd'hui
+            const newCount = doc.querySelector('#total-presences-aujourd-hui');
+            if (newCount) {
+                document.getElementById('total-presences-aujourd-hui').textContent = newCount.textContent;
+            }
+        })
+        .catch(error => console.error('Erreur lors de l\'actualisation:', error));
+}
+
+// Actualiser toutes les 30 secondes
+setInterval(actualiserStatistiques, 30000);
+</script>
+{% endblock %} 

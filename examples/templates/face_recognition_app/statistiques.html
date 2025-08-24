@@ -1,0 +1,323 @@
+{% extends 'base.html' %}
+
+{% block title %}Statistiques - Analyse des Présences{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Statistiques générales -->
+    <div class="col-md-3">
+        <div class="stats-card info">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0">{{ top_personnes.count }}</h3>
+                    <p class="mb-0">Personnes actives</p>
+                </div>
+                <i class="fas fa-users fa-2x"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card success">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0">{{ presences_par_jour|last }}</h3>
+                    <p class="mb-0">Présences aujourd'hui</p>
+                </div>
+                <i class="fas fa-calendar-check fa-2x"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card warning">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0">{{ presences_par_jour|length }}</h3>
+                    <p class="mb-0">Jours suivis</p>
+                </div>
+                <i class="fas fa-calendar-alt fa-2x"></i>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="stats-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h3 class="mb-0">
+                        {% if presences_par_jour %}
+                            {% widthratio presences_par_jour|last top_personnes.count 1 %}
+                        {% else %}
+                            0
+                        {% endif %}%
+                    </h3>
+                    <p class="mb-0">Taux de présence</p>
+                </div>
+                <i class="fas fa-percentage fa-2x"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Graphique des présences par jour -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-chart-bar"></i>
+                    Évolution des Présences (7 derniers jours)
+                </h4>
+            </div>
+            <div class="card-body">
+                <canvas id="presenceChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Top des personnes les plus présentes -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-trophy"></i>
+                    Top 5 des Plus Présents
+                </h4>
+            </div>
+            <div class="card-body">
+                {% if top_personnes %}
+                    {% for personne in top_personnes %}
+                    <div class="d-flex align-items-center mb-3 p-2 border rounded">
+                        <div class="me-3">
+                            {% if forloop.first %}
+                                <i class="fas fa-crown text-warning fa-lg"></i>
+                            {% elif forloop.counter == 2 %}
+                                <i class="fas fa-medal text-secondary fa-lg"></i>
+                            {% elif forloop.counter == 3 %}
+                                <i class="fas fa-medal text-bronze fa-lg"></i>
+                            {% else %}
+                                <span class="badge bg-primary">{{ forloop.counter }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="flex-grow-1">
+                            <h6 class="mb-0">{{ personne.prenom }} {{ personne.nom }}</h6>
+                            <small class="text-muted">{{ personne.nombre_presences }} présences</small>
+                        </div>
+                        <div class="text-end">
+                            <span class="badge bg-success">{{ personne.nombre_presences }}</span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-chart-bar fa-3x text-muted mb-3"></i>
+                        <p class="text-muted">Aucune donnée disponible</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <!-- Répartition par jour de la semaine -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-calendar-week"></i>
+                    Répartition par Jour de la Semaine
+                </h4>
+            </div>
+            <div class="card-body">
+                <canvas id="weekdayChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Heures de pointe -->
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-clock"></i>
+                    Heures de Pointe
+                </h4>
+            </div>
+            <div class="card-body">
+                <canvas id="hourChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Tableau détaillé des statistiques -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h4 class="mb-0">
+                    <i class="fas fa-table"></i>
+                    Statistiques Détaillées
+                </h4>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Métrique</th>
+                                <th>Valeur</th>
+                                <th>Description</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Total des personnes</strong></td>
+                                <td><span class="badge bg-primary">{{ top_personnes.count }}</span></td>
+                                <td>Nombre total de personnes enregistrées</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Présences aujourd'hui</strong></td>
+                                <td><span class="badge bg-success">{{ presences_par_jour|last }}</span></td>
+                                <td>Nombre de présences enregistrées aujourd'hui</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Moyenne quotidienne</strong></td>
+                                <td><span class="badge bg-info">
+                                    {% if presences_par_jour %}
+                                        {% widthratio presences_par_jour|length 7 1 %}
+                                    {% else %}
+                                        0
+                                    {% endif %}
+                                </span></td>
+                                <td>Moyenne des présences par jour</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Jour le plus actif</strong></td>
+                                <td><span class="badge bg-warning">
+                                    {% if presences_par_jour %}
+                                        {{ presences_par_jour|length }} jours
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </span></td>
+                                <td>Jour avec le plus de présences</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Données pour les graphiques
+    const dates = {{ dates|safe }};
+    const presences = {{ presences_par_jour|safe }};
+    
+    // Graphique des présences par jour
+    const ctx1 = document.getElementById('presenceChart').getContext('2d');
+    new Chart(ctx1, {
+        type: 'line',
+        data: {
+            labels: dates,
+            datasets: [{
+                label: 'Nombre de présences',
+                data: presences,
+                borderColor: '#4f46e5',
+                backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                tension: 0.4,
+                fill: true,
+                pointBackgroundColor: '#4f46e5',
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    }
+                }
+            }
+        }
+    });
+    
+    // Graphique des jours de la semaine (exemple avec des données fictives)
+    const ctx2 = document.getElementById('weekdayChart').getContext('2d');
+    new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+            labels: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
+            datasets: [{
+                data: [12, 19, 15, 17, 14, 8, 5],
+                backgroundColor: [
+                    '#4f46e5',
+                    '#7c3aed',
+                    '#10b981',
+                    '#f59e0b',
+                    '#ef4444',
+                    '#8b5cf6',
+                    '#06b6d4'
+                ]
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+    
+    // Graphique des heures de pointe (exemple avec des données fictives)
+    const ctx3 = document.getElementById('hourChart').getContext('2d');
+    new Chart(ctx3, {
+        type: 'bar',
+        data: {
+            labels: ['8h', '9h', '10h', '11h', '12h', '13h', '14h', '15h', '16h', '17h', '18h'],
+            datasets: [{
+                label: 'Présences',
+                data: [5, 12, 8, 6, 15, 10, 7, 9, 11, 13, 8],
+                backgroundColor: 'rgba(79, 70, 229, 0.8)',
+                borderColor: '#4f46e5',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        stepSize: 1
+                    }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %} 

@@ -1,0 +1,383 @@
+{% extends 'base.html' %}
+
+{% block title %}Accueil - Reconnaissance Faciale{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="mb-0">
+                    <i class="fas fa-camera"></i>
+                    Reconnaissance Faciale en Temps Réel
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <!-- Webcam -->
+                    <div class="col-md-8">
+                        <div class="webcam-container">
+                            <video id="webcam" width="100%" height="400" autoplay></video>
+                            <canvas id="canvas" style="display: none;"></canvas>
+                            
+                            <!-- Overlay pour les messages -->
+                            <div id="webcam-overlay" class="webcam-overlay" style="display: none;">
+                                <div class="text-center">
+                                    <i class="fas fa-spinner fa-spin fa-2x mb-3"></i>
+                                    <p id="overlay-message">Initialisation de la caméra...</p>
+                                </div>
+                            </div>
+                            
+                            <!-- Status de reconnaissance -->
+                            <div id="recognition-status" class="recognition-status" style="display: none;"></div>
+                        </div>
+                        
+                        <!-- Contrôles -->
+                        <div class="mt-3 text-center">
+                            <button id="start-camera" class="btn btn-primary me-2">
+                                <i class="fas fa-play"></i>
+                                Démarrer la caméra
+                            </button>
+                            <button id="stop-camera" class="btn btn-secondary me-2" style="display: none;">
+                                <i class="fas fa-stop"></i>
+                                Arrêter la caméra
+                            </button>
+                            <button id="capture-photo" class="btn btn-success" style="display: none;">
+                                <i class="fas fa-camera"></i>
+                                Capturer
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Informations et formulaires -->
+                    <div class="col-md-4">
+                        <!-- Statut actuel -->
+                        <div class="card mb-3">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-info-circle"></i>
+                                    Statut
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <div id="status-info">
+                                    <p><strong>Caméra:</strong> <span id="camera-status">Arrêtée</span></p>
+                                    <p><strong>Dernière détection:</strong> <span id="last-detection">Aucune</span></p>
+                                    <p><strong>Personnes reconnues aujourd'hui:</strong> <span id="today-count">0</span></p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Formulaire pour nouvelle personne -->
+                        <div id="new-person-form" class="card" style="display: none;">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-user-plus"></i>
+                                    Nouvelle Personne Détectée
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <form id="register-form">
+                                    <div class="mb-3">
+                                        <label for="prenom" class="form-label">Prénom</label>
+                                        <input type="text" class="form-control" id="prenom" required>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label for="nom" class="form-label">Nom</label>
+                                        <input type="text" class="form-control" id="nom" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fas fa-save"></i>
+                                        Enregistrer
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        
+                        <!-- Instructions -->
+                        <div class="card">
+                            <div class="card-header">
+                                <h5 class="mb-0">
+                                    <i class="fas fa-question-circle"></i>
+                                    Instructions
+                                </h5>
+                            </div>
+                            <div class="card-body">
+                                <ol class="mb-0">
+                                    <li>Cliquez sur "Démarrer la caméra"</li>
+                                    <li>Placez-vous devant la caméra</li>
+                                    <li>Le système détectera automatiquement votre visage</li>
+                                    <li>Si vous êtes reconnu, votre présence sera enregistrée</li>
+                                    <li>Si vous êtes nouveau, remplissez le formulaire</li>
+                                </ol>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let stream = null;
+let isCapturing = false;
+let currentFaceEncoding = null;
+
+// Éléments DOM
+const video = document.getElementById('webcam');
+const canvas = document.getElementById('canvas');
+const startBtn = document.getElementById('start-camera');
+const stopBtn = document.getElementById('stop-camera');
+const captureBtn = document.getElementById('capture-photo');
+const overlay = document.getElementById('webcam-overlay');
+const overlayMessage = document.getElementById('overlay-message');
+const statusDiv = document.getElementById('recognition-status');
+const newPersonForm = document.getElementById('new-person-form');
+const registerForm = document.getElementById('register-form');
+
+// Mise à jour du statut
+function updateStatus(message, type = 'info') {
+    const statusInfo = document.getElementById('status-info');
+    const lastDetection = document.getElementById('last-detection');
+    lastDetection.textContent = message;
+    
+    if (type === 'success') {
+        statusInfo.innerHTML += `<div class="alert alert-success mt-2">${message}</div>`;
+    } else if (type === 'error') {
+        statusInfo.innerHTML += `<div class="alert alert-danger mt-2">${message}</div>`;
+    }
+}
+
+// Afficher le statut de reconnaissance
+function showRecognitionStatus(message, type) {
+    statusDiv.textContent = message;
+    statusDiv.className = `recognition-status ${type}`;
+    statusDiv.style.display = 'block';
+    
+    setTimeout(() => {
+        statusDiv.style.display = 'none';
+    }, 5000);
+}
+
+// Démarrer la caméra
+async function startCamera() {
+    try {
+        overlay.style.display = 'flex';
+        overlayMessage.textContent = 'Démarrage de la caméra...';
+        
+        stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { 
+                width: 640, 
+                height: 480,
+                facingMode: 'user'
+            } 
+        });
+        
+        video.srcObject = stream;
+        document.getElementById('camera-status').textContent = 'Active';
+        
+        startBtn.style.display = 'none';
+        stopBtn.style.display = 'inline-block';
+        captureBtn.style.display = 'inline-block';
+        overlay.style.display = 'none';
+        
+        updateStatus('Caméra démarrée avec succès', 'success');
+        
+        // Démarrer la détection automatique
+        startAutoDetection();
+        
+    } catch (error) {
+        console.error('Erreur lors du démarrage de la caméra:', error);
+        overlayMessage.textContent = 'Erreur: Impossible d\'accéder à la caméra';
+        updateStatus('Erreur: ' + error.message, 'error');
+    }
+}
+
+// Arrêter la caméra
+function stopCamera() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+    }
+    
+    video.srcObject = null;
+    document.getElementById('camera-status').textContent = 'Arrêtée';
+    
+    startBtn.style.display = 'inline-block';
+    stopBtn.style.display = 'none';
+    captureBtn.style.display = 'none';
+    overlay.style.display = 'none';
+    
+    updateStatus('Caméra arrêtée');
+    isCapturing = false;
+}
+
+// Capturer une photo
+function capturePhoto() {
+    if (!stream) return;
+    
+    const context = canvas.getContext('2d');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    context.drawImage(video, 0, 0);
+    
+    const imageData = canvas.toDataURL('image/jpeg', 0.8);
+    detectFace(imageData);
+}
+
+// Détecter un visage
+async function detectFace(imageData) {
+    try {
+        isCapturing = true;
+        overlay.style.display = 'flex';
+        overlayMessage.textContent = 'Analyse en cours...';
+        
+        const response = await fetch('{% url "face_recognition_app:detect_face" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({ image: imageData })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            if (data.recognized) {
+                // Personne reconnue
+                showRecognitionStatus(data.message, 'success');
+                updateStatus(`Reconnu: ${data.personne.prenom} ${data.personne.nom} (${data.personne.confiance}%)`, 'success');
+                
+                // Mettre à jour le compteur
+                const todayCount = document.getElementById('today-count');
+                todayCount.textContent = parseInt(todayCount.textContent) + 1;
+                
+            } else {
+                // Nouvelle personne
+                showRecognitionStatus(data.message, 'warning');
+                updateStatus('Nouvelle personne détectée', 'warning');
+                
+                // Afficher le formulaire d'enregistrement
+                currentFaceEncoding = data.face_encoding;
+                newPersonForm.style.display = 'block';
+            }
+        } else {
+            showRecognitionStatus(data.message || 'Erreur de détection', 'error');
+            updateStatus('Erreur de détection', 'error');
+        }
+        
+    } catch (error) {
+        console.error('Erreur lors de la détection:', error);
+        showRecognitionStatus('Erreur de connexion', 'error');
+        updateStatus('Erreur: ' + error.message, 'error');
+    } finally {
+        isCapturing = false;
+        overlay.style.display = 'none';
+    }
+}
+
+// Détection automatique
+function startAutoDetection() {
+    if (!stream) return;
+    
+    setInterval(() => {
+        if (!isCapturing && stream) {
+            capturePhoto();
+        }
+    }, 3000); // Détection toutes les 3 secondes
+}
+
+// Enregistrer une nouvelle personne
+async function registerNewPerson(prenom, nom) {
+    try {
+        const response = await fetch('{% url "face_recognition_app:enregistrer_nouvelle_personne" %}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify({
+                prenom: prenom,
+                nom: nom,
+                face_encoding: currentFaceEncoding
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showRecognitionStatus(data.message, 'success');
+            updateStatus(`Nouvelle personne enregistrée: ${prenom} ${nom}`, 'success');
+            
+            // Masquer le formulaire
+            newPersonForm.style.display = 'none';
+            registerForm.reset();
+            currentFaceEncoding = null;
+            
+            // Mettre à jour le compteur
+            const todayCount = document.getElementById('today-count');
+            todayCount.textContent = parseInt(todayCount.textContent) + 1;
+            
+        } else {
+            showRecognitionStatus(data.error || 'Erreur lors de l\'enregistrement', 'error');
+        }
+        
+    } catch (error) {
+        console.error('Erreur lors de l\'enregistrement:', error);
+        showRecognitionStatus('Erreur de connexion', 'error');
+    }
+}
+
+// Obtenir le cookie CSRF
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Événements
+startBtn.addEventListener('click', startCamera);
+stopBtn.addEventListener('click', stopCamera);
+captureBtn.addEventListener('click', capturePhoto);
+
+registerForm.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const prenom = document.getElementById('prenom').value;
+    const nom = document.getElementById('nom').value;
+    
+    if (prenom && nom && currentFaceEncoding) {
+        registerNewPerson(prenom, nom);
+    }
+});
+
+// Charger le compteur initial
+document.addEventListener('DOMContentLoaded', function() {
+    // Ici vous pourriez charger le nombre de présences d'aujourd'hui depuis le serveur
+    fetch('{% url "face_recognition_app:dashboard" %}')
+        .then(response => response.text())
+        .then(html => {
+            // Extraire le nombre de présences d'aujourd'hui
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, 'text/html');
+            const todayCountElement = doc.querySelector('#total-presences-aujourd-hui');
+            if (todayCountElement) {
+                document.getElementById('today-count').textContent = todayCountElement.textContent;
+            }
+        })
+        .catch(error => console.error('Erreur lors du chargement des statistiques:', error));
+});
+</script>
+{% endblock %} 
